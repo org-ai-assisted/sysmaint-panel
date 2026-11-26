@@ -527,38 +527,34 @@ class SearchLogsDialog(QDialog):
 class ExecSettingsDialog(QDialog):
     ## Each remount-secure level with a brief, user-facing consequence.
     levels = [
-        (0, "0 - Off. No mount hardening (not recommended)."),
-        (1, "1 - Low. nosuid and nodev only. Best compatibility."),
-        (2, "2 - Medium. Also blocks execution from /tmp, /run and similar "
-            "(keeps /home runnable)."),
-        (3, "3 - Highest (default). Also blocks execution from /home. May "
-            "break apps that run from your home directory, such as AppImages "
-            "or user-installed tools."),
+        (0, "Disable mount security hardening (not recommended)"),
+        (1, "Enable 'nodev' and 'nosuid' options on sensitive dirs"),
+        (2, "Also enable 'noexec' on temporary file storage dirs"),
+        (3, "Also enable 'noexec' on /home (may break AppImages and "
+            "user-installed programs)"),
     ]
 
     def __init__(self):
         super(ExecSettingsDialog, self).__init__()
-        self.setWindowTitle("Exec / Noexec Settings (Remount Secure)")
+        self.setWindowTitle("Mount Security Options")
         self.main_layout = QVBoxLayout()
 
         self.header_label = QLabel(
-            "Restrict where programs are allowed to execute, by remounting "
-            "directories with noexec, nosuid and nodev."
+            "Malicious programs can sometimes take advantage of device files, "
+            "writable + executable files, and privileged executables. This can "
+            "be thwarted by enabling 'nodev', 'noexec', and 'nosuid' settings "
+            "on directories and mounted filesystems."
         )
         self.header_label.setWordWrap(True)
         self.main_layout.addWidget(self.header_label)
 
-        self.levels_group_box = QGroupBox("Security level")
-        self.levels_layout = QVBoxLayout()
         self.level_button_group = QButtonGroup(self)
         self.radio_buttons = {}
         for level, description in self.levels:
             radio_button = QRadioButton(description)
             self.level_button_group.addButton(radio_button, level)
-            self.levels_layout.addWidget(radio_button)
+            self.main_layout.addWidget(radio_button)
             self.radio_buttons[level] = radio_button
-        self.levels_group_box.setLayout(self.levels_layout)
-        self.main_layout.addWidget(self.levels_group_box)
 
         current_level = self.get_current_level()
         self.radio_buttons.get(
