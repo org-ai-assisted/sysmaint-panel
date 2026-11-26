@@ -586,12 +586,16 @@ class ExecSettingsDialog(QDialog):
 
     @staticmethod
     def get_current_level():
-        get_level_result = subprocess.run(
-            ["/usr/bin/remount-secure", "--get-level"],
-            check=False,
-            capture_output=True,
-            encoding="utf-8",
-        ).stdout.strip()
+        try:
+            get_level_result = subprocess.run(
+                ["/usr/bin/remount-secure", "--get-level"],
+                check=False,
+                capture_output=True,
+                encoding="utf-8",
+            ).stdout.strip()
+        except FileNotFoundError:
+            ## Backend absent; do not crash the panel.
+            return 3
         if get_level_result in ("0", "1", "2", "3"):
             return int(get_level_result)
         ## Fall back to the default if the value cannot be read.
