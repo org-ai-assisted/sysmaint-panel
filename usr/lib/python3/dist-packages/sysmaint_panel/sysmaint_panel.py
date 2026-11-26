@@ -16,8 +16,11 @@ from PyQt5.QtWidgets import (
     QMainWindow,
     QDialog,
     QPushButton,
+    QRadioButton,
+    QButtonGroup,
     QLabel,
     QVBoxLayout,
+    QHBoxLayout,
     QGridLayout,
     QGroupBox,
     QWidget,
@@ -521,6 +524,99 @@ class SearchLogsDialog(QDialog):
         self.done(0)
 
 
+class ExecSettingsDialog(QDialog):
+    ## Each remount-secure level with a brief, user-facing consequence.
+    levels = [
+        (0, "0 - Off. No mount hardening (not recommended)."),
+        (1, "1 - Low. nosuid and nodev only. Best compatibility."),
+        (2, "2 - Medium. Also blocks execution from /tmp, /run and similar "
+            "(keeps /home runnable)."),
+        (3, "3 - Highest (default). Also blocks execution from /home. May "
+            "break apps that run from your home directory, such as AppImages "
+            "or user-installed tools."),
+    ]
+
+    def __init__(self):
+        super(ExecSettingsDialog, self).__init__()
+        self.setWindowTitle("Exec / Noexec Settings (Remount Secure)")
+        self.main_layout = QVBoxLayout()
+
+        self.header_label = QLabel(
+            "Restrict where programs are allowed to execute, by remounting "
+            "directories with noexec, nosuid and nodev."
+        )
+        self.header_label.setWordWrap(True)
+        self.main_layout.addWidget(self.header_label)
+
+        self.levels_group_box = QGroupBox("Security level")
+        self.levels_layout = QVBoxLayout()
+        self.level_button_group = QButtonGroup(self)
+        self.radio_buttons = {}
+        for level, description in self.levels:
+            radio_button = QRadioButton(description)
+            self.level_button_group.addButton(radio_button, level)
+            self.levels_layout.addWidget(radio_button)
+            self.radio_buttons[level] = radio_button
+        self.levels_group_box.setLayout(self.levels_layout)
+        self.main_layout.addWidget(self.levels_group_box)
+
+        current_level = self.get_current_level()
+        self.radio_buttons.get(
+            current_level, self.radio_buttons[3]
+        ).setChecked(True)
+
+        self.note_label = QLabel("Changes require a reboot to take effect.")
+        self.main_layout.addWidget(self.note_label)
+
+        self.doc_link_label = QLabel(
+            '<a href="https://www.kicksecure.com/wiki/Noexec">'
+            "Documentation: Kicksecure Wiki - Noexec</a>"
+        )
+        self.doc_link_label.setOpenExternalLinks(True)
+        self.main_layout.addWidget(self.doc_link_label)
+
+        self.button_row_layout = QHBoxLayout()
+        self.button_row_layout.addStretch()
+        self.apply_button = QPushButton("Apply")
+        self.apply_button.clicked.connect(self.apply_level)
+        self.button_row_layout.addWidget(self.apply_button)
+        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button.clicked.connect(self.cancel)
+        self.button_row_layout.addWidget(self.cancel_button)
+        self.main_layout.addLayout(self.button_row_layout)
+
+        self.setLayout(self.main_layout)
+        self.resize(self.minimumWidth(), self.minimumHeight())
+
+    @staticmethod
+    def get_current_level():
+        get_level_result = subprocess.run(
+            ["/usr/bin/remount-secure", "--get-level"],
+            check=False,
+            capture_output=True,
+            encoding="utf-8",
+        ).stdout.strip()
+        if get_level_result in ("0", "1", "2", "3"):
+            return int(get_level_result)
+        ## Fall back to the default if the value cannot be read.
+        return 3
+
+    def apply_level(self):
+        subprocess.Popen(
+            [
+                "/usr/libexec/helper-scripts/terminal-wrapper",
+                "/usr/bin/sudo",
+                "/usr/bin/remount-secure",
+                "--set-level",
+                str(self.level_button_group.checkedId()),
+            ]
+        )
+        self.done(0)
+
+    def cancel(self):
+        self.done(0)
+
+
 class MainWindowLayoutInfo:
     def __init__(self, layout):
         self.layout = layout
@@ -678,6 +774,12 @@ class MainWindow(QMainWindow):
         self.toggle_panic_on_oops_button = self.make_button(
             self.sagbl_info, "Toggle Panic-on-Oops", self.toggle_panic_on_oops
         )
+        ## Not on Qubes: the kernel command line comes from dom0 there, so
+        ## editing the VM's GRUB config would be inert.
+        if not is_qubes_os():
+            self.exec_settings_button = self.make_button(
+                self.sagbl_info, "Exec / Noexec Settings", self.exec_settings
+            )
         self.enroll_secure_boot_mok_button = self.make_button(
             self.sagbl_info,
             "Enroll Secure Boot MOK",
@@ -861,6 +963,11 @@ class MainWindow(QMainWindow):
     def manage_software():
         manage_software_window = ManageSoftwareDialog()
         manage_software_window.exec()
+
+    @staticmethod
+    def exec_settings():
+        exec_settings_window = ExecSettingsDialog()
+        exec_settings_window.exec()
 
     @staticmethod
     def search_logs():
