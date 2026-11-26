@@ -774,12 +774,9 @@ class MainWindow(QMainWindow):
         self.toggle_panic_on_oops_button = self.make_button(
             self.sagbl_info, "Toggle Panic-on-Oops", self.toggle_panic_on_oops
         )
-        ## Not on Qubes: the kernel command line comes from dom0 there, so
-        ## editing the VM's GRUB config would be inert.
-        if not is_qubes_os():
-            self.exec_settings_button = self.make_button(
-                self.sagbl_info, "Exec / Noexec Settings", self.exec_settings
-            )
+        self.exec_settings_button = self.make_button(
+            self.sagbl_info, "Exec / Noexec Settings", self.exec_settings
+        )
         self.enroll_secure_boot_mok_button = self.make_button(
             self.sagbl_info,
             "Enroll Secure Boot MOK",
