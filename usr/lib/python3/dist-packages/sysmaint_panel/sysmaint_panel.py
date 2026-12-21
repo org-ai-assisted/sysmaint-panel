@@ -12,8 +12,8 @@ import tempfile
 
 from kernel_cmdline.kernel_cmdline_lib import get_kernel_param
 
-from PyQt5.QtCore import Qt, pyqtSignal, QEvent, QTimer
-from PyQt5.QtWidgets import (
+from PyQt6.QtCore import Qt, pyqtSignal, QEvent, QTimer
+from PyQt6.QtWidgets import (
     QApplication,
     QMainWindow,
     QDialog,
@@ -570,6 +570,9 @@ class ExecSettingsDialog(QDialog):
             '<a href="https://www.kicksecure.com/wiki/Noexec">'
             "Documentation: Kicksecure Wiki - Noexec</a>"
         )
+        ## Qt 6.14 flips the QLabel default AutoText -> PlainText; this label is
+        ## HTML (<a href>), so declare RichText explicitly.
+        self.doc_link_label.setTextFormat(Qt.TextFormat.RichText)
         self.doc_link_label.setOpenExternalLinks(True)
         self.main_layout.addWidget(self.doc_link_label)
 
@@ -642,7 +645,9 @@ class MainWindow(QMainWindow):
         header_label_font.setBold(True)
         header_label_font.setPointSize(18)
         self.header_label.setFont(header_label_font)
-        self.header_label.setAlignment(Qt.AlignHCenter | Qt.AlignVCenter)
+        self.header_label.setAlignment(
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
+        )
         self.main_layout.addWidget(self.header_label)
         self.main_layout.addStretch()
 
@@ -862,8 +867,9 @@ class MainWindow(QMainWindow):
     # Overrides QMainWindow.event
     def event(self, e):
         if (
-            e.type() == QEvent.WindowStateChange
-            and (self.windowState() & Qt.WindowMinimized) == Qt.WindowMinimized
+            e.type() == QEvent.Type.WindowStateChange
+            and (self.windowState() & Qt.WindowState.WindowMinimized)
+            == Qt.WindowState.WindowMinimized
         ):
             if xdg_current_desktop.startswith("sysmaint-session"):
                 e.ignore()
@@ -1122,7 +1128,7 @@ def main():
             else:
                 npwin = NoPrivDialog()
                 npwin.show()
-            sys.exit(app.exec_())
+            sys.exit(app.exec())
 
     if get_kernel_param("remove-sysmaint") == True:
         window = UninstallDialog()
@@ -1138,7 +1144,8 @@ def main():
                 bgrd = BackgroundScreen()
                 bgrd.setGeometry(screen.geometry())
                 bgrd.setWindowFlags(
-                    Qt.WindowStaysOnBottomHint | Qt.WindowDoesNotAcceptFocus
+                    Qt.WindowType.WindowStaysOnBottomHint
+                    | Qt.WindowType.WindowDoesNotAcceptFocus
                 )
                 bgrd.showFullScreen()
                 # noinspection PyUnresolvedReferences
@@ -1147,7 +1154,7 @@ def main():
         else:
             launch_swaybg()
 
-    sys.exit(app.exec_())
+    sys.exit(app.exec())
 
 
 xdg_current_desktop = ""
