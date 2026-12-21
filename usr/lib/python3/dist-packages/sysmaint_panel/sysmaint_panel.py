@@ -590,7 +590,7 @@ class ExecSettingsDialog(QDialog):
     def get_current_level():
         try:
             get_level_result = subprocess.run(
-                ["/usr/bin/remount-secure", "--get-level"],
+                ["/usr/bin/remount-secure", "--print-config-level"],
                 check=False,
                 capture_output=True,
                 encoding="utf-8",
