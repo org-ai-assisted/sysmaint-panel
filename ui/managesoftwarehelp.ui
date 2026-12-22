@@ -16,6 +16,9 @@
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>
     <widget class="QLabel" name="label">
+     <property name="textFormat">
+      <enum>Qt::RichText</enum>
+     </property>
      <property name="text">
       <string>&lt;html&gt;
 &lt;head/&gt;
