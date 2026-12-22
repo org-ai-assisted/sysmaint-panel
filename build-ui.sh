@@ -3,6 +3,7 @@
 ## Copyright (C) 2024 - 2025 ENCRYPTED SUPPORT LLC <adrelanos@whonix.org>
 ## See the file COPYING for copying conditions.
 
+set -x
 set -o errexit
 set -o nounset
 set -o pipefail
@@ -10,7 +11,6 @@ set -o errtrace
 shopt -s inherit_errexit
 shopt -s shift_verbose
 export LC_ALL=C
-set -o xtrace
 
 dpkg -l | grep pyqt6-dev-tools
 true "INFO: package qtchooser contains 'designer' program"
