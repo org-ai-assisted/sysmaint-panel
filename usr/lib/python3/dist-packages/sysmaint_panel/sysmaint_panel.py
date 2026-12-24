@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -Bsu
 
-# Copyright (C) 2024 - 2025 ENCRYPTED SUPPORT LLC <adrelanos@kicksecure.com>
+# Copyright (C) 2024 - 2026 ENCRYPTED SUPPORT LLC <adrelanos@kicksecure.com>
 ## See the file COPYING for copying conditions.
 
 import sys
@@ -526,42 +526,41 @@ class SearchLogsDialog(QDialog):
         self.done(0)
 
 
-class ExecSettingsDialog(QDialog):
-    ## Each remount-secure level with a brief, user-facing consequence.
-    levels = [
-        (0, "Disable mount security hardening (not recommended)"),
-        (1, "Enable 'nodev' and 'nosuid' options on sensitive dirs"),
-        (2, "Also enable 'noexec' on temporary file storage dirs"),
-        (3, "Also enable 'noexec' on /home (may break AppImages and "
-            "user-installed programs)"),
+class MountSecurityDialog(QDialog):
+    remount_secure_level_str_list = [
+        "Disable mount security hardening (not recommended)",
+        "Enable 'nodev' and 'nosuid' options on sensitive dirs",
+        "Also enable 'noexec' on temporary file storage dirs",
+        "Also enable 'noexec' on /home (may break AppImages and "
+        + "user-installed programs)",
     ]
 
     def __init__(self):
-        super(ExecSettingsDialog, self).__init__()
+        super(MountSecurityDialog, self).__init__()
         self.setWindowTitle("Mount Security Options")
         self.main_layout = QVBoxLayout()
 
-        self.header_label = QLabel(
+        self.doc_label = QLabel(
             "Malicious programs can sometimes take advantage of device files, "
             "writable + executable files, and privileged executables. This can "
-            "be thwarted by enabling 'nodev', 'noexec', and 'nosuid' settings "
+            "be prevented by enabling 'nodev', 'noexec', and 'nosuid' settings "
             "on directories and mounted filesystems."
         )
-        self.header_label.setWordWrap(True)
-        self.main_layout.addWidget(self.header_label)
+        self.doc_label.setWordWrap(True)
+        self.main_layout.addWidget(self.doc_label)
 
         self.level_button_group = QButtonGroup(self)
-        self.radio_buttons = {}
-        for level, description in self.levels:
-            radio_button = QRadioButton(description)
-            self.level_button_group.addButton(radio_button, level)
+        self.radio_button_list = []
+        for level_int, description_str in (
+           enumerate(self.remount_secure_level_str_list)
+        ):
+            radio_button = QRadioButton(description_str)
+            self.level_button_group.addButton(radio_button, level_int)
             self.main_layout.addWidget(radio_button)
-            self.radio_buttons[level] = radio_button
+            self.radio_button_list.append(radio_button)
 
         current_level = self.get_current_level()
-        self.radio_buttons.get(
-            current_level, self.radio_buttons[3]
-        ).setChecked(True)
+        self.radio_button_list[current_level].setChecked(True)
 
         self.note_label = QLabel("Changes require a reboot to take effect.")
         self.main_layout.addWidget(self.note_label)
@@ -570,11 +569,10 @@ class ExecSettingsDialog(QDialog):
             '<a href="https://www.kicksecure.com/wiki/Noexec">'
             "Documentation: Kicksecure Wiki - Noexec</a>"
         )
-        ## Qt 6.14 flips the QLabel default AutoText -> PlainText; this label is
-        ## HTML (<a href>), so declare RichText explicitly.
         self.doc_link_label.setTextFormat(Qt.TextFormat.RichText)
         self.doc_link_label.setOpenExternalLinks(True)
         self.main_layout.addWidget(self.doc_link_label)
+        self.main_layout.addStretch()
 
         self.button_row_layout = QHBoxLayout()
         self.button_row_layout.addStretch()
@@ -587,7 +585,7 @@ class ExecSettingsDialog(QDialog):
         self.main_layout.addLayout(self.button_row_layout)
 
         self.setLayout(self.main_layout)
-        self.resize(self.minimumWidth(), self.minimumHeight())
+        self.resize(self.minimumWidth(), 300)
 
     @staticmethod
     def get_current_level():
@@ -599,7 +597,7 @@ class ExecSettingsDialog(QDialog):
                 encoding="utf-8",
             ).stdout.strip()
         except FileNotFoundError:
-            ## Backend absent; do not crash the panel.
+            ## Backend absent, do not crash the panel.
             return 3
         if get_level_result in ("0", "1", "2", "3"):
             return int(get_level_result)
@@ -781,8 +779,10 @@ class MainWindow(QMainWindow):
         self.toggle_panic_on_oops_button = self.make_button(
             self.sagbl_info, "Toggle Panic-on-Oops", self.toggle_panic_on_oops
         )
-        self.exec_settings_button = self.make_button(
-            self.sagbl_info, "Exec / Noexec Settings", self.exec_settings
+        self.mount_security_options_button = self.make_button(
+            self.sagbl_info,
+            "Mount Security Options",
+            self.mount_security_options
         )
         self.enroll_secure_boot_mok_button = self.make_button(
             self.sagbl_info,
@@ -970,9 +970,9 @@ class MainWindow(QMainWindow):
         manage_software_window.exec()
 
     @staticmethod
-    def exec_settings():
-        exec_settings_window = ExecSettingsDialog()
-        exec_settings_window.exec()
+    def mount_security_options():
+        mount_security_dialog = MountSecurityDialog()
+        mount_security_dialog.exec()
 
     @staticmethod
     def search_logs():
