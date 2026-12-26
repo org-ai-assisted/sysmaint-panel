@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -Bsu
 
-# Copyright (C) 2024 - 2025 ENCRYPTED SUPPORT LLC <adrelanos@kicksecure.com>
+# Copyright (C) 2024 - 2026 ENCRYPTED SUPPORT LLC <adrelanos@kicksecure.com>
 ## See the file COPYING for copying conditions.
 
 import sys
@@ -12,14 +12,17 @@ import tempfile
 
 from kernel_cmdline.kernel_cmdline_lib import get_kernel_param
 
-from PyQt5.QtCore import Qt, pyqtSignal, QEvent, QTimer
-from PyQt5.QtWidgets import (
+from PyQt6.QtCore import Qt, pyqtSignal, QEvent, QTimer
+from PyQt6.QtWidgets import (
     QApplication,
     QMainWindow,
     QDialog,
     QPushButton,
+    QRadioButton,
+    QButtonGroup,
     QLabel,
     QVBoxLayout,
+    QHBoxLayout,
     QGridLayout,
     QGroupBox,
     QWidget,
@@ -523,6 +526,100 @@ class SearchLogsDialog(QDialog):
         self.done(0)
 
 
+class MountSecurityDialog(QDialog):
+    remount_secure_level_str_list = [
+        "Disable mount security hardening (not recommended)",
+        "Enable 'nodev' and 'nosuid' options on sensitive dirs",
+        "Also enable 'noexec' on temporary file storage dirs",
+        "Also enable 'noexec' on /home (may break AppImages and "
+        + "user-installed programs)",
+    ]
+
+    def __init__(self):
+        super(MountSecurityDialog, self).__init__()
+        self.setWindowTitle("Mount Security Options")
+        self.main_layout = QVBoxLayout()
+
+        self.doc_label = QLabel(
+            "Malicious programs can sometimes take advantage of device files, "
+            "writable + executable files, and privileged executables. This can "
+            "be prevented by enabling 'nodev', 'noexec', and 'nosuid' settings "
+            "on directories and mounted filesystems."
+        )
+        self.doc_label.setWordWrap(True)
+        self.main_layout.addWidget(self.doc_label)
+
+        self.level_button_group = QButtonGroup(self)
+        self.radio_button_list = []
+        for level_int, description_str in (
+           enumerate(self.remount_secure_level_str_list)
+        ):
+            radio_button = QRadioButton(description_str)
+            self.level_button_group.addButton(radio_button, level_int)
+            self.main_layout.addWidget(radio_button)
+            self.radio_button_list.append(radio_button)
+
+        current_level = self.get_current_level()
+        self.radio_button_list[current_level].setChecked(True)
+
+        self.note_label = QLabel("Changes require a reboot to take effect.")
+        self.main_layout.addWidget(self.note_label)
+
+        self.doc_link_label = QLabel(
+            '<a href="https://www.kicksecure.com/wiki/Noexec">'
+            "Documentation: Kicksecure Wiki - Noexec</a>"
+        )
+        self.doc_link_label.setTextFormat(Qt.TextFormat.RichText)
+        self.doc_link_label.setOpenExternalLinks(True)
+        self.main_layout.addWidget(self.doc_link_label)
+        self.main_layout.addStretch()
+
+        self.button_row_layout = QHBoxLayout()
+        self.button_row_layout.addStretch()
+        self.apply_button = QPushButton("Apply")
+        self.apply_button.clicked.connect(self.apply_level)
+        self.button_row_layout.addWidget(self.apply_button)
+        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button.clicked.connect(self.cancel)
+        self.button_row_layout.addWidget(self.cancel_button)
+        self.main_layout.addLayout(self.button_row_layout)
+
+        self.setLayout(self.main_layout)
+        self.resize(self.minimumWidth(), 300)
+
+    @staticmethod
+    def get_current_level():
+        try:
+            get_level_result = subprocess.run(
+                ["/usr/bin/remount-secure", "--print-config-level"],
+                check=False,
+                capture_output=True,
+                encoding="utf-8",
+            ).stdout.strip()
+        except FileNotFoundError:
+            ## Backend absent, do not crash the panel.
+            return 3
+        if get_level_result in ("0", "1", "2", "3"):
+            return int(get_level_result)
+        ## Fall back to the default if the value cannot be read.
+        return 3
+
+    def apply_level(self):
+        subprocess.Popen(
+            [
+                "/usr/libexec/helper-scripts/terminal-wrapper",
+                "/usr/bin/sudo",
+                "/usr/bin/remount-secure",
+                "--set-level",
+                str(self.level_button_group.checkedId()),
+            ]
+        )
+        self.done(0)
+
+    def cancel(self):
+        self.done(0)
+
+
 class MainWindowLayoutInfo:
     def __init__(self, layout):
         self.layout = layout
@@ -546,7 +643,9 @@ class MainWindow(QMainWindow):
         header_label_font.setBold(True)
         header_label_font.setPointSize(18)
         self.header_label.setFont(header_label_font)
-        self.header_label.setAlignment(Qt.AlignHCenter | Qt.AlignVCenter)
+        self.header_label.setAlignment(
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
+        )
         self.main_layout.addWidget(self.header_label)
         self.main_layout.addStretch()
 
@@ -680,6 +779,11 @@ class MainWindow(QMainWindow):
         self.toggle_panic_on_oops_button = self.make_button(
             self.sagbl_info, "Toggle Panic-on-Oops", self.toggle_panic_on_oops
         )
+        self.mount_security_options_button = self.make_button(
+            self.sagbl_info,
+            "Mount Security Options",
+            self.mount_security_options
+        )
         self.enroll_secure_boot_mok_button = self.make_button(
             self.sagbl_info,
             "Enroll Secure Boot MOK",
@@ -763,8 +867,9 @@ class MainWindow(QMainWindow):
     # Overrides QMainWindow.event
     def event(self, e):
         if (
-            e.type() == QEvent.WindowStateChange
-            and (self.windowState() & Qt.WindowMinimized) == Qt.WindowMinimized
+            e.type() == QEvent.Type.WindowStateChange
+            and (self.windowState() & Qt.WindowState.WindowMinimized)
+            == Qt.WindowState.WindowMinimized
         ):
             if xdg_current_desktop.startswith("sysmaint-session"):
                 e.ignore()
@@ -863,6 +968,11 @@ class MainWindow(QMainWindow):
     def manage_software():
         manage_software_window = ManageSoftwareDialog()
         manage_software_window.exec()
+
+    @staticmethod
+    def mount_security_options():
+        mount_security_dialog = MountSecurityDialog()
+        mount_security_dialog.exec()
 
     @staticmethod
     def search_logs():
@@ -1018,7 +1128,7 @@ def main():
             else:
                 npwin = NoPrivDialog()
                 npwin.show()
-            sys.exit(app.exec_())
+            sys.exit(app.exec())
 
     if get_kernel_param("remove-sysmaint") == True:
         window = UninstallDialog()
@@ -1034,7 +1144,8 @@ def main():
                 bgrd = BackgroundScreen()
                 bgrd.setGeometry(screen.geometry())
                 bgrd.setWindowFlags(
-                    Qt.WindowStaysOnBottomHint | Qt.WindowDoesNotAcceptFocus
+                    Qt.WindowType.WindowStaysOnBottomHint
+                    | Qt.WindowType.WindowDoesNotAcceptFocus
                 )
                 bgrd.showFullScreen()
                 # noinspection PyUnresolvedReferences
@@ -1043,7 +1154,7 @@ def main():
         else:
             launch_swaybg()
 
-    sys.exit(app.exec_())
+    sys.exit(app.exec())
 
 
 xdg_current_desktop = ""

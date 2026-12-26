@@ -4,12 +4,15 @@
 ## See the file COPYING for copying conditions.
 
 set -x
-set -e
+set -o errexit
 set -o nounset
-set -o errtrace
 set -o pipefail
+set -o errtrace
+shopt -s inherit_errexit
+shopt -s shift_verbose
+export LC_ALL=C
 
-dpkg -l | grep pyqt5-dev-tools
+dpkg -l | grep pyqt6-dev-tools
 true "INFO: package qtchooser contains 'designer' program"
 
 mode="${1:-build}"
@@ -21,7 +24,7 @@ if [ "${mode}" = 'build' ]; then
   for ui_file in "${project_base_dir}"/ui/*; do
     ui_file_basename="$(basename -- "${ui_file}")"
     ui_py_file_basename="$(cut -d'.' -f1 <<< "${ui_file_basename}")_ui.py"
-    pyuic5 "${ui_file}" | tee -- "${project_base_dir}/usr/lib/python3/dist-packages/${project_name}/${ui_py_file_basename}" > /dev/null
+    pyuic6 "${ui_file}" | tee -- "${project_base_dir}/usr/lib/python3/dist-packages/${project_name}/${ui_py_file_basename}" > /dev/null
     sed -i '/^#/d' "${project_base_dir}/usr/lib/python3/dist-packages/${project_name}/${ui_py_file_basename}"
   done
 elif [ "${mode}" = 'clean' ]; then
