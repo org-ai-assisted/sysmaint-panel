@@ -587,8 +587,9 @@ class MountSecurityDialog(QDialog):
         self.apply_button = QPushButton("Apply")
         self.apply_button.clicked.connect(self.apply_level)
         self.apply_button.setEnabled(current_level is not None)
-        self.level_button_group.idClicked.connect(
-            lambda _: self.apply_button.setEnabled(True)
+        ## Not idClicked: a screen reader toggles the button without a click.
+        self.level_button_group.idToggled.connect(
+            lambda _id, _checked: self.apply_button.setEnabled(True)
         )
         self.button_row_layout.addWidget(self.apply_button)
         self.cancel_button = QPushButton("Cancel")
