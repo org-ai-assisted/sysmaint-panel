@@ -608,9 +608,10 @@ class MountSecurityDialog(QDialog):
                 check=False,
                 capture_output=True,
                 encoding="utf-8",
+                errors="replace",
             )
-        except FileNotFoundError:
-            ## Backend absent, do not crash the panel.
+        except OSError:
+            ## Backend absent or not executable, do not crash the panel.
             return None
         level_str = process.stdout.strip()
         if process.returncode == 0 and level_str in ("0", "1", "2", "3"):
