@@ -560,7 +560,15 @@ class MountSecurityDialog(QDialog):
             self.radio_button_list.append(radio_button)
 
         current_level = self.get_current_level()
-        self.radio_button_list[current_level].setChecked(True)
+        if current_level is None:
+            self.unknown_level_label = QLabel(
+                "The current setting could not be read. Select a setting to "
+                + "change it."
+            )
+            self.unknown_level_label.setWordWrap(True)
+            self.main_layout.addWidget(self.unknown_level_label)
+        else:
+            self.radio_button_list[current_level].setChecked(True)
 
         self.note_label = QLabel("Changes require a reboot to take effect.")
         self.main_layout.addWidget(self.note_label)
@@ -578,6 +586,10 @@ class MountSecurityDialog(QDialog):
         self.button_row_layout.addStretch()
         self.apply_button = QPushButton("Apply")
         self.apply_button.clicked.connect(self.apply_level)
+        self.apply_button.setEnabled(current_level is not None)
+        self.level_button_group.idClicked.connect(
+            lambda _: self.apply_button.setEnabled(True)
+        )
         self.button_row_layout.addWidget(self.apply_button)
         self.cancel_button = QPushButton("Cancel")
         self.cancel_button.clicked.connect(self.cancel)
@@ -589,20 +601,21 @@ class MountSecurityDialog(QDialog):
 
     @staticmethod
     def get_current_level():
+        """Return the configured level, or None if it could not be read."""
         try:
-            get_level_result = subprocess.run(
+            process = subprocess.run(
                 ["/usr/bin/remount-secure", "--print-config-level"],
                 check=False,
                 capture_output=True,
                 encoding="utf-8",
-            ).stdout.strip()
+            )
         except FileNotFoundError:
             ## Backend absent, do not crash the panel.
-            return 3
-        if get_level_result in ("0", "1", "2", "3"):
-            return int(get_level_result)
-        ## Fall back to the default if the value cannot be read.
-        return 3
+            return None
+        level_str = process.stdout.strip()
+        if process.returncode == 0 and level_str in ("0", "1", "2", "3"):
+            return int(level_str)
+        return None
 
     def apply_level(self):
         subprocess.Popen(
